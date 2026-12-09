@@ -40,12 +40,17 @@ main{max-width:900px;margin:24px auto;padding:0 18px 48px}.card{background:var(-
   const input = document.querySelector('#files');
   let entries = load();
 
-  function load(){try{const value=JSON.parse(localStorage.getItem(storageKey)||'[]');return Array.isArray(value)?value.filter(validPreset):[]}catch{return []}}
-  function validBand(b){return b&&validTypes.has(b.type)&&Number.isFinite(b.frequency)&&Number.isFinite(b.gain)&&Number.isFinite(b.q)&&typeof b.enabled==='boolean'&&(b.slopeDbPerOct==null||Number.isFinite(b.slopeDbPerOct))}
-  function validPreset(p){return p&&p.app==='SonanceEQ'&&p.version===1&&typeof p.name==='string'&&p.name.trim().length>0&&Array.isArray(p.bands)&&p.bands.length<=64&&Number.isFinite(p.preampDb)&&p.bands.every(validBand)&&(p.sideBands==null||(Array.isArray(p.sideBands)&&p.sideBands.length<=64&&p.sideBands.every(validBand)))&&(p.midSideEnabled==null||typeof p.midSideEnabled==='boolean')&&(p.linearPhaseEnabled==null||typeof p.linearPhaseEnabled==='boolean')}
+  // Keep older saved entries visible and exportable even if they don't meet the
+  // current device limits; validating imports must not silently delete a library.
+  function load(){try{const value=JSON.parse(localStorage.getItem(storageKey)||'[]');return Array.isArray(value)?value.filter(structuralPreset):[]}catch{return []}}
+  function structuralBand(b){return b&&validTypes.has(b.type)&&Number.isFinite(b.frequency)&&Number.isFinite(b.gain)&&Number.isFinite(b.q)&&typeof b.enabled==='boolean'&&(b.slopeDbPerOct==null||Number.isFinite(b.slopeDbPerOct))}
+  function structuralPreset(p){return p&&p.app==='SonanceEQ'&&p.version===1&&typeof p.name==='string'&&p.name.trim().length>0&&Array.isArray(p.bands)&&p.bands.length<=64&&Number.isFinite(p.preampDb)&&p.bands.every(structuralBand)&&(p.sideBands==null||(Array.isArray(p.sideBands)&&p.sideBands.length<=64&&p.sideBands.every(structuralBand)))&&(p.midSideEnabled==null||typeof p.midSideEnabled==='boolean')&&(p.linearPhaseEnabled==null||typeof p.linearPhaseEnabled==='boolean')}
+  function validBand(b){return structuralBand(b)&&b.frequency>=20&&b.frequency<=20000&&b.gain>=-24&&b.gain<=24&&b.q>=0.1&&b.q<=18&&(!['lowPass','highPass'].includes(b.type)||[6,12,18,24,36,48,72,96].includes(b.slopeDbPerOct??12))}
+  const nameSegments=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
+  function validPreset(p){return structuralPreset(p)&&(nameSegments?[...nameSegments.segment(p.name.trim())].length:[...p.name.trim()].length)<=100&&p.preampDb>=-24&&p.preampDb<=12&&p.bands.length<=32&&p.bands.every(validBand)&&(p.sideBands==null||(p.sideBands.length<=32&&p.sideBands.every(validBand)))}
   function persist(){try{localStorage.setItem(storageKey,JSON.stringify(entries));render()}catch{say('This browser could not save the library. Export your presets before clearing browser data.')}}
   function say(message){notice.textContent=message}
-  function bandSummary(p){const active=p.bands.filter(b=>b.enabled).length;return `${active} active filters · ${Number(p.preampDb).toFixed(1)} dB preamp`}
+  function bandSummary(p){const active=p.bands.filter(b=>b.enabled).length;return `${active} active filters · ${Number(p.preampDb).toFixed(1)} dB preamp${validPreset(p)?'':' · Outside current device limits; export to retain'}`}
   function safeName(name){return name.trim().replace(/[\\/:*?"<>|]/g,'-').slice(0,100)||'Sonance EQ Preset'}
   function download(data,name){const blob=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
   async function add(files){
@@ -76,6 +81,7 @@ main{max-width:900px;margin:24px auto;padding:0 18px 48px}.card{background:var(-
   document.querySelector('#exportAll').addEventListener('click',()=>{if(!entries.length){say('There are no presets to export.');return}download({app:'SonanceEQ',version:1,presets:entries},'Sonance EQ Presets.sonanceeq.json')});
   document.querySelector('#clearAll').addEventListener('click',()=>{if(!entries.length)return;if(confirm(`Delete all ${entries.length} presets saved in this browser?`)){entries=[];persist();say('All browser presets deleted.')}});
   render();
+  if(entries.some(p=>!validPreset(p)))say('Some previously saved presets exceed the current Mac or iPhone limits. They remain available to export or delete.');
 })();
 </script>
 </body>
