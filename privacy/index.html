@@ -66,7 +66,7 @@ footer{border-top:1px solid #eceef2;color:#8a8c94;font-size:14px;padding:28px 0 
   <h2>What the apps access — and where it stays</h2>
   <p>Each local utility only touches what it needs to do its job, and its working content stays on your device:</p>
   <ul>
-    <li><strong>Sonance EQ, Mixer, Recorder</strong> process audio locally through macOS Core Audio; recordings are written only to the folder you choose.</li>
+    <li><strong>Sonance EQ, Mixer, Recorder for Mac</strong> process audio locally through macOS Core Audio; recordings are written only to the folder you choose.</li>
     <li><strong>Sonance Voice</strong> processes microphone audio locally in real time.</li>
     <li><strong>Sonance Scribe</strong> records system and microphone audio only after you press Start, stores separate tracks in your chosen folder, and uses on-device speech recognition. Its local index stores titles, timestamps, file paths, transcription status, and a security-scoped folder bookmark—not transcript text or audio.</li>
     <li><strong>ArchiveKey</strong> reads original photo and video resources through PhotoKit and writes them only to the folder you select. Filenames, content hashes, Photos identifiers, and backup receipts remain in that folder. PhotoKit may contact Apple's Photos service to retrieve an iCloud-only original.</li>
@@ -79,6 +79,12 @@ footer{border-top:1px solid #eceef2;color:#8a8c94;font-size:14px;padding:28px 0 
     <li><strong>CloseCircle</strong> keeps family names, relationships, feed content, stories, help-request text, and scam-check text on the device. Its limited analytics never include that content; a bounded mood choice may be included when a check-in is completed.</li>
     <li><strong>FloatPlayer</strong> plays videos you select or URLs you provide. Imported videos, URLs, titles, filenames, bookmark notes, and playback positions remain on your device and are never included in analytics.</li>
   </ul>
+
+  <h2>Sonance EQ for iPhone and iPad</h2>
+  <div class="card"><p>The player processes audio files you select on the device. Equalizer presets and settings are stored on the device; when you export or share a preset, you choose where to send it. The Effects workspace can use Apple's iCloud key-value storage to sync supported effect-chain settings when iCloud is available. Files chosen from iCloud Drive may be retrieved by Apple's Files service.</p>
+    <p>The optional remote-control feature can connect to a device on your local network; scanning its pairing code uses the camera only when you choose to scan. If you choose to import an effect from an internet link, the app contacts the selected service to retrieve it. External links and services have their own privacy practices.</p>
+    <p>Apple handles the one-time Pro purchase and restore through the App Store. Sonance EQ uses StoreKit to check the purchase; we do not receive your payment details. The first-use date is stored on the device to provide the free access period. If you choose to report a problem, the app can prepare an email with diagnostic details and recent log text for you to review before sending.</p>
+  </div>
 
   <h2>Purchases</h2>
   <p>Some apps offer an optional one-time “Pro” purchase. Purchases are handled by <strong>Apple</strong> through
