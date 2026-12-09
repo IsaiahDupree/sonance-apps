@@ -38,23 +38,24 @@ main{max-width:900px;margin:24px auto;padding:0 18px 48px}.card{background:var(-
   const list = document.querySelector('#list');
   const notice = document.querySelector('#notice');
   const input = document.querySelector('#files');
+  let storageUnavailable = false;
   let entries = load();
 
   // Keep older saved entries visible and exportable even if they don't meet the
   // current device limits; validating imports must not silently delete a library.
-  function load(){try{const value=JSON.parse(localStorage.getItem(storageKey)||'[]');return Array.isArray(value)?value.filter(structuralPreset):[]}catch{return []}}
+  function load(){try{const value=JSON.parse(localStorage.getItem(storageKey)||'[]');if(!Array.isArray(value)||!value.every(structuralPreset))throw Error('invalid library');return value}catch{storageUnavailable=true;return []}}
   function structuralBand(b){return b&&validTypes.has(b.type)&&Number.isFinite(b.frequency)&&Number.isFinite(b.gain)&&Number.isFinite(b.q)&&typeof b.enabled==='boolean'&&(b.slopeDbPerOct==null||Number.isFinite(b.slopeDbPerOct))}
   function structuralPreset(p){return p&&p.app==='SonanceEQ'&&p.version===1&&typeof p.name==='string'&&p.name.trim().length>0&&Array.isArray(p.bands)&&p.bands.length<=64&&Number.isFinite(p.preampDb)&&p.bands.every(structuralBand)&&(p.sideBands==null||(Array.isArray(p.sideBands)&&p.sideBands.length<=64&&p.sideBands.every(structuralBand)))&&(p.midSideEnabled==null||typeof p.midSideEnabled==='boolean')&&(p.linearPhaseEnabled==null||typeof p.linearPhaseEnabled==='boolean')}
   function validBand(b){return structuralBand(b)&&b.frequency>=20&&b.frequency<=20000&&b.gain>=-24&&b.gain<=24&&b.q>=0.1&&b.q<=18&&(!['lowPass','highPass'].includes(b.type)||[6,12,18,24,36,48,72,96].includes(b.slopeDbPerOct??12))}
   const nameSegments=typeof Intl.Segmenter==='function'?new Intl.Segmenter(undefined,{granularity:'grapheme'}):null;
   function validPreset(p){return structuralPreset(p)&&(nameSegments?[...nameSegments.segment(p.name.trim())].length:[...p.name.trim()].length)<=100&&p.preampDb>=-24&&p.preampDb<=12&&p.bands.length<=32&&p.bands.every(validBand)&&(p.sideBands==null||(p.sideBands.length<=32&&p.sideBands.every(validBand)))}
-  function persist(){try{localStorage.setItem(storageKey,JSON.stringify(entries));render()}catch{say('This browser could not save the library. Export your presets before clearing browser data.')}}
+  function commit(updated){if(storageUnavailable){say('The saved library could not be opened. It was left unchanged.');return false}try{localStorage.setItem(storageKey,JSON.stringify(updated));entries=updated;render();return true}catch{say('This browser could not save the library. Your existing saved presets were left unchanged.');return false}}
   function say(message){notice.textContent=message}
   function bandSummary(p){const active=p.bands.filter(b=>b.enabled).length;return `${active} active filters · ${Number(p.preampDb).toFixed(1)} dB preamp${validPreset(p)?'':' · Outside current device limits; export to retain'}`}
   function safeName(name){return name.trim().replace(/[\\/:*?"<>|]/g,'-').slice(0,100)||'Sonance EQ Preset'}
   function download(data,name){const blob=new Blob([JSON.stringify(data,null,2)+'\n'],{type:'application/json'});const url=URL.createObjectURL(blob);const a=document.createElement('a');a.href=url;a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}
   async function add(files){
-    let added=0;const skipped=[];
+    let added=0;const skipped=[];const updated=entries.slice();
     for(const file of files){
       try{
         if(file.size>maxBytes)throw Error('file exceeds 4 MB');
@@ -65,23 +66,24 @@ main{max-width:900px;margin:24px auto;padding:0 18px 48px}.card{background:var(-
         const pending=[];
         for(const preset of batch){
           const normalized={...preset,name:preset.name.trim()};
-          const duplicate=entries.concat(pending).some(p=>p.name.toLocaleLowerCase()===normalized.name.toLocaleLowerCase()&&JSON.stringify(p)===JSON.stringify(normalized));
+          const duplicate=updated.concat(pending).some(p=>p.name.toLocaleLowerCase()===normalized.name.toLocaleLowerCase()&&JSON.stringify(p)===JSON.stringify(normalized));
           if(!duplicate)pending.push(normalized);
         }
-        if(entries.length+pending.length>maxPresets)throw Error('library limit is 256 presets');
-        entries.push(...pending);added+=pending.length;
+        if(updated.length+pending.length>maxPresets)throw Error('library limit is 256 presets');
+        updated.push(...pending);added+=pending.length;
       }catch(error){skipped.push(`${file.name}: ${error.message}`)}
     }
-    persist();
+    if(!commit(updated))return;
     say(`${added} preset${added===1?'':'s'} added.${skipped.length?`\n${skipped.join('\n')}`:''}`);
   }
-  function render(){list.replaceChildren();if(!entries.length){const empty=document.createElement('div');empty.className='empty';empty.textContent='No saved presets yet. Import a preset from your Mac or iPhone.';list.append(empty);return}entries.forEach((preset,index)=>{const row=document.createElement('article');row.className='preset';const info=document.createElement('div');const title=document.createElement('h3');title.textContent=preset.name;const detail=document.createElement('p');detail.textContent=bandSummary(preset);info.append(title,detail);const actions=document.createElement('div');actions.className='preset-actions';const save=document.createElement('button');save.textContent='Save file';save.addEventListener('click',()=>download(preset,safeName(preset.name)+'.sonanceeq.json'));const del=document.createElement('button');del.textContent='Delete';del.className='danger';del.addEventListener('click',()=>{entries.splice(index,1);persist();say(`${preset.name} deleted from this browser.`)});actions.append(save,del);row.append(info,actions);list.append(row)})}
+  function render(){list.replaceChildren();if(!entries.length){const empty=document.createElement('div');empty.className='empty';empty.textContent=storageUnavailable?'The saved preset library could not be opened.':'No saved presets yet. Import a preset from your Mac or iPhone.';list.append(empty);return}entries.forEach((preset,index)=>{const row=document.createElement('article');row.className='preset';const info=document.createElement('div');const title=document.createElement('h3');title.textContent=preset.name;const detail=document.createElement('p');detail.textContent=bandSummary(preset);info.append(title,detail);const actions=document.createElement('div');actions.className='preset-actions';const save=document.createElement('button');save.textContent='Save file';save.addEventListener('click',()=>download(preset,safeName(preset.name)+'.sonanceeq.json'));const del=document.createElement('button');del.textContent='Delete';del.className='danger';del.addEventListener('click',()=>{if(commit(entries.filter((_,i)=>i!==index)))say(`${preset.name} deleted from this browser.`)});actions.append(save,del);row.append(info,actions);list.append(row)})}
   input.addEventListener('change',async()=>{await add([...input.files]);input.value=''})
   const drop=document.querySelector('#drop');drop.addEventListener('click',event=>{if(event.target!==input)input.click()});drop.addEventListener('dragover',event=>{event.preventDefault();drop.classList.add('drag')});drop.addEventListener('dragleave',()=>drop.classList.remove('drag'));drop.addEventListener('drop',async event=>{event.preventDefault();drop.classList.remove('drag');await add([...event.dataTransfer.files])});
   document.querySelector('#exportAll').addEventListener('click',()=>{if(!entries.length){say('There are no presets to export.');return}download({app:'SonanceEQ',version:1,presets:entries},'Sonance EQ Presets.sonanceeq.json')});
-  document.querySelector('#clearAll').addEventListener('click',()=>{if(!entries.length)return;if(confirm(`Delete all ${entries.length} presets saved in this browser?`)){entries=[];persist();say('All browser presets deleted.')}});
+  document.querySelector('#clearAll').addEventListener('click',()=>{if(!entries.length)return;if(confirm(`Delete all ${entries.length} presets saved in this browser?`)&&commit([]))say('All browser presets deleted.')});
   render();
-  if(entries.some(p=>!validPreset(p)))say('Some previously saved presets exceed the current Mac or iPhone limits. They remain available to export or delete.');
+  if(storageUnavailable)say('The saved library could not be opened. It was left unchanged.');
+  else if(entries.some(p=>!validPreset(p)))say('Some previously saved presets exceed the current Mac or iPhone limits. They remain available to export or delete.');
 })();
 </script>
 </body>
