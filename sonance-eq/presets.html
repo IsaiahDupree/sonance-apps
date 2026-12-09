@@ -41,7 +41,8 @@ main{max-width:900px;margin:24px auto;padding:0 18px 48px}.card{background:var(-
   let entries = load();
 
   function load(){try{const value=JSON.parse(localStorage.getItem(storageKey)||'[]');return Array.isArray(value)?value.filter(validPreset):[]}catch{return []}}
-  function validPreset(p){return p&&p.app==='SonanceEQ'&&p.version===1&&typeof p.name==='string'&&p.name.trim().length>0&&Array.isArray(p.bands)&&p.bands.length<=64&&Number.isFinite(Number(p.preampDb))&&p.bands.every(b=>validTypes.has(b.type)&&Number.isFinite(Number(b.frequency))&&Number.isFinite(Number(b.gain))&&Number.isFinite(Number(b.q))&&typeof b.enabled==='boolean')}
+  function validBand(b){return b&&validTypes.has(b.type)&&Number.isFinite(b.frequency)&&Number.isFinite(b.gain)&&Number.isFinite(b.q)&&typeof b.enabled==='boolean'&&(b.slopeDbPerOct==null||Number.isFinite(b.slopeDbPerOct))}
+  function validPreset(p){return p&&p.app==='SonanceEQ'&&p.version===1&&typeof p.name==='string'&&p.name.trim().length>0&&Array.isArray(p.bands)&&p.bands.length<=64&&Number.isFinite(p.preampDb)&&p.bands.every(validBand)&&(p.sideBands==null||(Array.isArray(p.sideBands)&&p.sideBands.length<=64&&p.sideBands.every(validBand)))&&(p.midSideEnabled==null||typeof p.midSideEnabled==='boolean')&&(p.linearPhaseEnabled==null||typeof p.linearPhaseEnabled==='boolean')}
   function persist(){try{localStorage.setItem(storageKey,JSON.stringify(entries));render()}catch{say('This browser could not save the library. Export your presets before clearing browser data.')}}
   function say(message){notice.textContent=message}
   function bandSummary(p){const active=p.bands.filter(b=>b.enabled).length;return `${active} active filters · ${Number(p.preampDb).toFixed(1)} dB preamp`}
@@ -56,11 +57,14 @@ main{max-width:900px;margin:24px auto;padding:0 18px 48px}.card{background:var(-
         const batch=data&&data.app==='SonanceEQ'&&data.version===1&&Array.isArray(data.presets)?data.presets:[data];
         if(!batch.length||batch.length>maxPresets)throw Error('empty or oversized collection');
         if(!batch.every(validPreset))throw Error('file contains a preset with an unsupported format or invalid values');
+        const pending=[];
         for(const preset of batch){
           const normalized={...preset,name:preset.name.trim()};
-          const duplicate=entries.some(p=>p.name.toLocaleLowerCase()===normalized.name.toLocaleLowerCase()&&JSON.stringify(p)===JSON.stringify(normalized));
-          if(!duplicate){if(entries.length>=maxPresets)throw Error('library limit is 256 presets');entries.push(normalized);added++}
+          const duplicate=entries.concat(pending).some(p=>p.name.toLocaleLowerCase()===normalized.name.toLocaleLowerCase()&&JSON.stringify(p)===JSON.stringify(normalized));
+          if(!duplicate)pending.push(normalized);
         }
+        if(entries.length+pending.length>maxPresets)throw Error('library limit is 256 presets');
+        entries.push(...pending);added+=pending.length;
       }catch(error){skipped.push(`${file.name}: ${error.message}`)}
     }
     persist();
